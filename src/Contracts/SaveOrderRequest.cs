@@ -1,4 +1,6 @@
-namespace Api.Contracts;
+using Core.Domain;
+
+namespace Contracts;
 
 public sealed record SaveOrderLineRequest(
     string? ProductId,
@@ -10,7 +12,8 @@ public sealed record SaveOrderRequest(
     string? Customer,
     string? CustomerId,
     DateTime? CreatedAt,
-    List<SaveOrderLineRequest>? Lines)
+    List<SaveOrderLineRequest>? Lines,
+    OrderStatus? Status = null)
 {
     public string EffectiveCustomer =>
         !string.IsNullOrWhiteSpace(Customer) ? Customer.Trim() : (CustomerId?.Trim() ?? string.Empty);

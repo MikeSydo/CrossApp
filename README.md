@@ -8,10 +8,121 @@
 - `src/Core` — доменна модель, DTO, імпортери, сервіси та сховища;
 - `src/Infrastructure` — шар доступу до даних на EF Core: `AppDbContext`, persistence-моделі (`OrderRow`, `OrderLineRow`), `EfOrderStore`, міграції;
 - `src/Cli` — консольний запуск і конфігурація;
-- `src/Api` — Minimal API HTTP-сервіс (CRUD, валідація через FluentValidation, Scalar/OpenAPI, DI);
+- `src/Api` — Minimal API HTTP-сервіс (CRUD, валідація через FluentValidation, Scalar/OpenAPI, DI, CORS);
+- `src/Web` — клієнтський Blazor-застосунок (InteractiveServer, сторінки списку та редагування замовлень з динамічними рядками, типізований `OrdersApiClient`);
 - `tests/Core.Tests` — unit-тести доменного шару;
 - `tests/Api.Tests` — інтеграційні тести API на `WebApplicationFactory`;
 - `data` — локальні дані, які не додаються до git.
+
+## Blazor-клієнт до власного API (Лабораторна 12)
+
+Вебклієнт реалізовано за допомогою **Blazor Web App** у режимі **Interactive Server** (`@rendermode InteractiveServer`).
+
+### Де виконується код
+- C#-код компонентів виконується на стороні сервера `src/Web`.
+- Оновлення інтерфейсу передаються до браузера через постійне з'єднання SignalR (WebSocket).
+- Звернення до `src/Api` здійснюються через типізований `HttpClient` між серверами (`Web` ➔ `Api`).
+
+### Конфігурація та адреси
+
+У коді `.razor` та `.cs` відсутні жорстко зашиті адреси:
+- **Базова адреса API** задається у `src/Web/appsettings.json`:
+  ```json
+  "Api": {
+    "BaseUrl": "http://localhost:5080"
+  }
+  ```
+- **CORS-політика в API** налаштовується у `src/Api/appsettings.json`:
+  ```json
+  "Cors": {
+    "WebOrigin": "http://localhost:5090"
+  }
+  ```
+  *Пояснення ролі CORS:* Політика CORS потрібна для захисту від несанкціонованих міжджерельних запитів із браузера (наприклад, у разі використання Blazor WebAssembly або викликів через `fetch`). У режимі `InteractiveServer` запити робить сам бекенд `Web`, тому браузерний CORS їх не блокує, проте наявність політики в `Api` гарантує можливість підключення клієнтів із будь-яким origin.
+
+### Порядок одночасного запуску
+
+Потрібно запустити два незалежні процеси у різних терміналах:
+
+**Термінал 1 (API - порт 5080):**
+```powershell
+dotnet run --project src\Api --urls http://localhost:5080
+```
+
+**Термінал 2 (Web - порт 5090):**
+```powershell
+dotnet run --project src\Web --urls http://localhost:5090
+```
+
+### Реалізовані маршрути UI:
+- `/orders` — таблиця замовлень: ID, клієнт, дата, статус, кількість позицій, розрахована сума; стан завантаження, порожнього списку та банер помилки, якщо `Api` вимкнено.
+- `/orders/new` — форма створення замовлення з підтримкою динамічного додавання та видалення рядків товарів.
+- `/orders/{id}` — форма редагування замовлення (PUT) з перевіркою `404 Not Found`.
+- **Валідація та помилки:** локальна клієнтська валідація через DataAnnotations, а також коректне відображення відповідей сервера:
+  - `400 Bad Request` — список помилок валідації із прив'язкою до полів;
+  - `409 Conflict` — окреме повідомлення про доменний конфлікт (наприклад, у разі повтору товару в замовленні);
+  - відсутність з'єднання — повідомлення про недоступність `Api`.
+
+### Додаткові завдання (Лабораторна 12)
+
+#### Shared Contracts (`src/Contracts`)
+
+Спільні DTO між `Api` та `Web` винесено в окремий classlib `src/Contracts`, який посилається на `src/Core` і не знає про EF Core або HTTP:
+
+```
+Web  ──┐
+       ├──▶  Contracts  ──▶  Core
+Api  ──┘
+```
+
+Пакети у `Contracts`: `OrderDto`, `PagedResult<T>`, `SaveOrderRequest`, `SaveOrderLineRequest`, `ApiResult`, `ValidationProblemResponse`, `OrderMappingExtensions`.  
+`Web` та `Api` **не** мають прямої залежності один від одного.
+
+#### Пошук і сортування на стороні API
+
+`GET /api/orders` приймає додаткові query-параметри:
+
+| Параметр   | Тип    | Опис |
+|------------|--------|------|
+| `search`   | string | Фільтрує за ID замовлення або ID клієнта (підрядок, без урахування регістру) |
+| `sortBy`   | string | Поле сортування: `id`, `customer`, `date`, `status`, `total` |
+| `desc`     | bool   | `true` — сортування за спаданням |
+
+Приклад:
+```bash
+curl "http://localhost:5080/api/orders?search=C-001&sortBy=date&desc=true&page=1&pageSize=10"
+```
+
+У Blazor-сторінці `/orders` заголовки таблиці є клікабельними: повторний клік перемикає напрямок (`▲`/`▼`), пошук відбувається при натисканні Enter або кнопки «Пошук».
+
+#### Зміна статусу замовлення
+
+Окремі ендпоінти для зміни статусу:
+
+```bash
+# Підтвердити замовлення
+curl -i -X POST http://localhost:5080/api/orders/O-001/confirm
+
+# Скасувати замовлення
+curl -i -X POST http://localhost:5080/api/orders/O-001/cancel
+```
+
+У таблиці замовлень поруч з кнопками «Редагувати» та «Видалити» відображаються кнопки «Підтвердити» / «Скасувати» відповідно до поточного статусу.
+
+#### CancellationToken при навігації
+
+Обидві сторінки (`Orders.razor`, `OrderEdit.razor`) реалізують `IDisposable`.  
+При навігації геть компонент викликає `cts.Cancel()`, що скасовує незавершені HTTP-запити до `Api` — без зайвих запитів після відходу зі сторінки.
+
+```csharp
+// OrdersApiClient — усі методи приймають CancellationToken
+Task<PagedResult<OrderDto>> ListAsync(..., CancellationToken ct = default);
+Task ConfirmAsync(string id, CancellationToken ct = default);
+Task CancelAsync(string id, CancellationToken ct = default);
+Task DeleteAsync(string id, CancellationToken ct = default);
+```
+
+---
 
 ## База даних SQLite та Entity Framework Core (Лабораторна 11)
 

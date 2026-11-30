@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 using Api;
-using Api.Contracts;
+using Contracts;
 using Api.Endpoints;
 using Api.Validation;
 using Core.Abstractions;
@@ -25,6 +25,10 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddScoped<IValidator<SaveOrderRequest>, SaveOrderRequestValidator>();
 builder.Services.AddScoped<IValidator<SaveOrderLineRequest>, SaveOrderLineRequestValidator>();
+
+var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:5090";
+builder.Services.AddCors(o => o.AddPolicy("web", p => p.WithOrigins(webOrigin)
+    .AllowAnyHeader().AllowAnyMethod()));
 
 var raw = builder.Configuration.GetConnectionString("AppDb");
 var csb = new SqliteConnectionStringBuilder(raw);
@@ -56,6 +60,8 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
+
+app.UseCors("web");
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapOrders();

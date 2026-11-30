@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Core.Domain;
 
-namespace Api.Contracts;
+namespace Contracts;
 
 public sealed record OrderLineDto(
     string ProductId,

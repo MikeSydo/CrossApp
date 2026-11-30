@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
-using Api.Contracts;
 using Api.Validation;
+using Contracts;
 using Core.Abstractions;
 using Core.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -13,7 +13,7 @@ public static class OrderEndpoints
     {
         var group = app.MapGroup("/api/orders").WithTags("Orders");
 
-        group.MapGet("/", (IOrderStore store, int? page, int? pageSize, string? search) =>
+        group.MapGet("/", (IOrderStore store, int? page, int? pageSize, string? search, string? sortBy, bool? desc) =>
         {
             var p = page.GetValueOrDefault(1);
             var ps = pageSize.GetValueOrDefault(20);
@@ -32,6 +32,22 @@ public static class OrderEndpoints
                     o.Lines.Any(l => l.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                      l.ProductId.Contains(search, StringComparison.OrdinalIgnoreCase)));
             }
+
+            query = (sortBy?.ToLowerInvariant(), desc ?? false) switch
+            {
+                ("customer", false) => query.OrderBy(o => o.CustomerId),
+                ("customer", true) => query.OrderByDescending(o => o.CustomerId),
+                ("date", false) => query.OrderBy(o => o.CreatedAt),
+                ("date", true) => query.OrderByDescending(o => o.CreatedAt),
+                ("status", false) => query.OrderBy(o => o.Status),
+                ("status", true) => query.OrderByDescending(o => o.Status),
+                ("total", false) => query.OrderBy(o => o.Total),
+                ("total", true) => query.OrderByDescending(o => o.Total),
+                ("items", false) => query.OrderBy(o => o.Lines.Count),
+                ("items", true) => query.OrderByDescending(o => o.Lines.Count),
+                ("id", true) => query.OrderByDescending(o => o.Id),
+                _ => query.OrderBy(o => o.Id)
+            };
 
             var list = query.ToList();
             var total = list.Count;
@@ -83,9 +99,40 @@ public static class OrderEndpoints
                 replacement.AddLine(line.ProductId!, line.Name!, line.Price, line.Quantity);
             }
 
+            if (request.Status == OrderStatus.Confirmed)
+            {
+                replacement.Confirm();
+            }
+            else if (request.Status == OrderStatus.Cancelled)
+            {
+                replacement.Cancel();
+            }
+
             store.Update(replacement);
             return TypedResults.Ok(replacement.ToApiDto());
         }).AddEndpointFilter<ValidationFilter<SaveOrderRequest>>();
+
+        group.MapPost("/{id}/confirm", Results<Ok<OrderDto>, NotFound>
+            (string id, IOrderStore store) =>
+        {
+            if (store.GetById(id) is not { } order)
+                return TypedResults.NotFound();
+
+            order.Confirm();
+            store.Update(order);
+            return TypedResults.Ok(order.ToApiDto());
+        });
+
+        group.MapPost("/{id}/cancel", Results<Ok<OrderDto>, NotFound>
+            (string id, IOrderStore store) =>
+        {
+            if (store.GetById(id) is not { } order)
+                return TypedResults.NotFound();
+
+            order.Cancel();
+            store.Update(order);
+            return TypedResults.Ok(order.ToApiDto());
+        });
 
         group.MapDelete("/{id}", Results<NoContent, NotFound>
             (string id, IOrderStore store) =>
