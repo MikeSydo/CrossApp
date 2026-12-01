@@ -3,7 +3,6 @@ using Api.Validation;
 using Contracts;
 using Core.Abstractions;
 using Core.Domain;
-using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Api.Endpoints;
 
@@ -60,19 +59,19 @@ public static class OrderEndpoints
             return TypedResults.Ok(new PagedResult<OrderDto>(items, total));
         });
 
-        group.MapGet("/{id}", Results<Ok<OrderDto>, NotFound>
+        group.MapGet("/{id}",
             (string id, IOrderStore store) =>
             store.GetById(id) is { } found
-                ? TypedResults.Ok(found.ToApiDto())
-                : TypedResults.NotFound());
+                ? Results.Ok(found.ToApiDto())
+                : Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found", detail: $"Id {id}"));
 
-        group.MapGet("/{id}/total", Results<Ok<OrderTotalResponse>, NotFound>
+        group.MapGet("/{id}/total",
             (string id, IOrderStore store) =>
             store.GetById(id) is { } found
-                ? TypedResults.Ok(new OrderTotalResponse(found.Id, found.Total))
-                : TypedResults.NotFound());
+                ? Results.Ok(new OrderTotalResponse(found.Id, found.Total))
+                : Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found", detail: $"Id {id}"));
 
-        group.MapPost("/", Results<Created<OrderDto>, ValidationProblem>
+        group.MapPost("/",
             (SaveOrderRequest request, IOrderStore store) =>
         {
             var id = $"O-{Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant()}";
@@ -84,14 +83,14 @@ public static class OrderEndpoints
             }
 
             store.Add(created);
-            return TypedResults.Created($"/api/orders/{created.Id}", created.ToApiDto());
+            return Results.Created($"/api/orders/{created.Id}", created.ToApiDto());
         }).AddEndpointFilter<ValidationFilter<SaveOrderRequest>>();
 
-        group.MapPut("/{id}", Results<Ok<OrderDto>, NotFound, ValidationProblem>
+        group.MapPut("/{id}",
             (string id, SaveOrderRequest request, IOrderStore store) =>
         {
             if (store.GetById(id) is null)
-                return TypedResults.NotFound();
+                return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found", detail: $"Id {id}");
 
             var replacement = Order.Create(id, request.EffectiveCustomer, request.CreatedAt);
             foreach (var line in request.Lines!)
@@ -109,35 +108,35 @@ public static class OrderEndpoints
             }
 
             store.Update(replacement);
-            return TypedResults.Ok(replacement.ToApiDto());
+            return Results.Ok(replacement.ToApiDto());
         }).AddEndpointFilter<ValidationFilter<SaveOrderRequest>>();
 
-        group.MapPost("/{id}/confirm", Results<Ok<OrderDto>, NotFound>
+        group.MapPost("/{id}/confirm",
             (string id, IOrderStore store) =>
         {
             if (store.GetById(id) is not { } order)
-                return TypedResults.NotFound();
+                return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found", detail: $"Id {id}");
 
             order.Confirm();
             store.Update(order);
-            return TypedResults.Ok(order.ToApiDto());
+            return Results.Ok(order.ToApiDto());
         });
 
-        group.MapPost("/{id}/cancel", Results<Ok<OrderDto>, NotFound>
+        group.MapPost("/{id}/cancel",
             (string id, IOrderStore store) =>
         {
             if (store.GetById(id) is not { } order)
-                return TypedResults.NotFound();
+                return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found", detail: $"Id {id}");
 
             order.Cancel();
             store.Update(order);
-            return TypedResults.Ok(order.ToApiDto());
+            return Results.Ok(order.ToApiDto());
         });
 
-        group.MapDelete("/{id}", Results<NoContent, NotFound>
+        group.MapDelete("/{id}",
             (string id, IOrderStore store) =>
             store.Remove(id)
-                ? TypedResults.NoContent()
-                : TypedResults.NotFound());
+                ? Results.NoContent()
+                : Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found", detail: $"Id {id}"));
     }
 }

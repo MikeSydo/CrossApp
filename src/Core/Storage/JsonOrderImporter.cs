@@ -120,7 +120,7 @@ public class JsonOrderImporter : ICatalogImporter
     {
         try
         {
-            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
                 4096, true);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
             if (doc.RootElement.ValueKind == JsonValueKind.Array)

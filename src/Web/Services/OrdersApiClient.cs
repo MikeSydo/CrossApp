@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using global::Contracts;
 using Web.Contracts;
 
@@ -58,7 +57,10 @@ public sealed class OrdersApiClient(HttpClient http)
             using var response = await http.PostAsync($"api/orders/{id}/confirm", null, ct);
             if (response.IsSuccessStatusCode) return new ApiResult(true);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new ApiResult(false, "Замовлення не знайдено.");
+            {
+                var notFound = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>(ct);
+                return new ApiResult(false, notFound?.Detail ?? notFound?.Title ?? "Замовлення не знайдено.");
+            }
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
                 var conflict = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>(ct);
@@ -84,7 +86,10 @@ public sealed class OrdersApiClient(HttpClient http)
             using var response = await http.PostAsync($"api/orders/{id}/cancel", null, ct);
             if (response.IsSuccessStatusCode) return new ApiResult(true);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new ApiResult(false, "Замовлення не знайдено.");
+            {
+                var notFound = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>(ct);
+                return new ApiResult(false, notFound?.Detail ?? notFound?.Title ?? "Замовлення не знайдено.");
+            }
             if (response.StatusCode == HttpStatusCode.Conflict)
             {
                 var conflict = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>(ct);
@@ -110,7 +115,10 @@ public sealed class OrdersApiClient(HttpClient http)
             using var response = await http.DeleteAsync($"api/orders/{id}", ct);
             if (response.IsSuccessStatusCode) return new ApiResult(true);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new ApiResult(false, "Замовлення не знайдено - можливо, його вже видалили.");
+            {
+                var notFound = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>(ct);
+                return new ApiResult(false, notFound?.Detail ?? notFound?.Title ?? "Замовлення не знайдено - можливо, його вже видалили.");
+            }
 
             return new ApiResult(false, $"Сервер повернув {(int)response.StatusCode}.");
         }
@@ -157,7 +165,10 @@ public sealed class OrdersApiClient(HttpClient http)
                 return new ApiResult(true);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new ApiResult(false, "Запис не знайдено - можливо, його вже видалили.");
+            {
+                var notFound = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>(ct);
+                return new ApiResult(false, notFound?.Detail ?? notFound?.Title ?? "Запис не знайдено - можливо, його вже видалили.");
+            }
 
             if (response.StatusCode == HttpStatusCode.Conflict)
             {

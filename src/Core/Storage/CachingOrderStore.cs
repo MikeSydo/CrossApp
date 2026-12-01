@@ -1,4 +1,4 @@
-﻿using Core.Abstractions;
+using Core.Abstractions;
 using Core.Domain;
 
 namespace Core.Storage;
@@ -13,7 +13,7 @@ public sealed class CachingOrderStore(IOrderStore inner) : IOrderStore
         _cachedOrders ??= _inner.List().ToList().AsReadOnly();
         return _cachedOrders;
     }
-    public Order? GetById(string id) => List().FirstOrDefault(order => 
+    public Order? GetById(string id) => List().FirstOrDefault(order =>
         string.Equals(order.Id, id, StringComparison.OrdinalIgnoreCase));
     public void Add(Order item)
     {
@@ -29,7 +29,7 @@ public sealed class CachingOrderStore(IOrderStore inner) : IOrderStore
     {
         bool removed = _inner.Remove(id);
 
-        if (removed) 
+        if (removed)
             _cachedOrders = null;
 
         return removed;

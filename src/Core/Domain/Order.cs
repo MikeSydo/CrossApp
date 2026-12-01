@@ -10,10 +10,10 @@ public sealed class Order
     public string Customer => CustomerId;
     public DateTime CreatedAt { get; }
     public OrderStatus Status { get; private set; } = OrderStatus.Draft;
-    
+
     public IReadOnlyList<OrderLine> Lines => _lines.AsReadOnly();
     public decimal Total => _lines.Sum(line => line.Subtotal);
-    
+
     private Order(string id, string customerId, DateTime? createdAt = null)
     {
         Id = id;
@@ -23,9 +23,9 @@ public sealed class Order
 
     public static Order Create(string id, string customerId, DateTime? createdAt = null)
     {
-        if (string.IsNullOrWhiteSpace(id)) 
+        if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Ідентифікатор замовлення не може бути порожнім", nameof(id));
-        if (string.IsNullOrWhiteSpace(customerId)) 
+        if (string.IsNullOrWhiteSpace(customerId))
             throw new ArgumentException("Ідентифікатор клієнта не може бути порожнім", nameof(customerId));
 
         return new Order(id.Trim(), customerId.Trim(), createdAt);
@@ -37,13 +37,13 @@ public sealed class Order
             throw new DomainException($"Замовлення {Id} вже підтверджено");
 
         OrderLine line = OrderLine.Create(productId, name, price, quantity);
-        
-        if (_lines.Any(existing => string.Equals(existing.ProductId, line.ProductId, 
+
+        if (_lines.Any(existing => string.Equals(existing.ProductId, line.ProductId,
                 StringComparison.OrdinalIgnoreCase)))
         {
             throw new DomainException($"Товар {line.ProductId} уже є в замовленні {Id}");
         }
-        
+
         _lines.Add(line);
     }
 
@@ -109,7 +109,7 @@ public sealed class Order
             case OrderStatus.Draft:
                 break;
             default:
-                throw new ArgumentOutOfRangeException(nameof(dto.Status), dto.Status, "Невідомий статус замовлення");
+                throw new ArgumentOutOfRangeException(nameof(dto), dto.Status, "Невідомий статус замовлення");
         }
 
         return order;

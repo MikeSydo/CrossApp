@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // Type or member is obsolete (CLI file operations using legacy FileOrderStore)
+
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -33,7 +35,7 @@ try
     {
         DataPath = dataPath,
         FileName = options.Storage.FileName,
-        Format = GetOption(args, "--Storage:Format") 
+        Format = GetOption(args, "--Storage:Format")
                  ?? options.Storage.Format
     };
     var currency = GetOption(args, "--Orders:Currency")
@@ -118,7 +120,7 @@ static string? GetOption(string[] args, string name)
 
     var index = Array.FindIndex(args, argument =>
         argument.Equals(name, StringComparison.OrdinalIgnoreCase));
-    return index >= 0 && index + 1 < args.Length && !args[index + 1].StartsWith("--")
+    return index >= 0 && index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.OrdinalIgnoreCase)
         ? args[index + 1]
         : null;
 }

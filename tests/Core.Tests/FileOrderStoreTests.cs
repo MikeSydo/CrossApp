@@ -4,6 +4,7 @@ using Core.Storage;
 
 namespace Core.Tests;
 
+#pragma warning disable CS0618 // Type or member is obsolete (testing legacy FileOrderStore)
 public sealed class FileOrderStoreTests
 {
     [Fact]

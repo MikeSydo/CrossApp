@@ -161,8 +161,24 @@ public class OrderApiIntegrationTests : IClassFixture<WebApplicationFactory<Prog
         var deleteResponse = await _client.DeleteAsync(location);
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
 
-        // Act 2: Subsequent GET should return 404
+        // Act 2: Subsequent GET should return 404 ProblemDetails
         var getResponse = await _client.GetAsync(location);
         Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_NonExistentId_Returns404_ProblemDetails()
+    {
+        // Act: GET /api/orders/non-existent-id
+        var response = await _client.GetAsync("/api/orders/non-existent-id");
+
+        // Assert: 404 with ProblemDetails payload
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.Equal(404, problem.Status);
+        Assert.Equal("Item not found", problem.Title);
+        Assert.Equal("Id non-existent-id", problem.Detail);
     }
 }

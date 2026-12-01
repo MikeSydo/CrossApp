@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Diagnostics;
 
 namespace Api;
 
-public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
+public sealed class GlobalExceptionHandler(
+    IProblemDetailsService problemDetailsService,
+    IHostEnvironment environment) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -31,10 +33,10 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 Detail = statusCode switch
                 {
                     StatusCodes.Status400BadRequest => "Некоректний запит або невірний формат JSON.",
-                    _ => null
+                    _ => environment.IsDevelopment() ? exception.Message : null
                 }
             },
-            Exception = exception
+            Exception = environment.IsDevelopment() ? exception : null
         });
     }
 }

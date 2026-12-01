@@ -1,3 +1,3 @@
-﻿namespace Core.Dto;
+namespace Core.Dto;
 
-public record CustomerDto(string Id, string FullName, string Email) :  ImportRowDto(Id);
+public record CustomerDto(string Id, string FullName, string Email) : ImportRowDto(Id);

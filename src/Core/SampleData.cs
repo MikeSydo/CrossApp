@@ -25,13 +25,13 @@ public static class SampleData
             ("P-004", "USB-кабель", 180m),
             ("P-005", "Навушники", 1200m)
         };
-        
+
         for (int i = 1; i <= 18; i++)
         {
             Order order = Order.Create(
                 id: $"O-{i:000}",
                 customerId: $"C-{(i - 1) % 6 + 1:000}");
-            
+
             // Забезпечуємо як малі замовлення (для report-low), так і великі
             if (i == 1)
             {

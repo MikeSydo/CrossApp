@@ -1,4 +1,4 @@
-﻿using Core.Dto;
+using Core.Dto;
 
 namespace Core.Domain;
 
@@ -30,7 +30,7 @@ public sealed class OrderLine
             throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Кількість у рядку має бути більша за нуль");
         return new OrderLine(productId, name, price, quantity);
     }
-    
+
     public OrderLineDto ToDto() => new OrderLineDto(ProductId, Name, Price, Quantity);
     public static OrderLine FromDto(OrderLineDto dto) => Create(dto.ProductId, dto.Name, dto.Price, dto.Quantity);
     public override string ToString() => $"{Name}: {Quantity} * {Price} = {Subtotal}";

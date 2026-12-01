@@ -7,6 +7,7 @@ using Core.Dto;
 
 namespace Core.Storage;
 
+[Obsolete("Замінено EfOrderStore у lab11. Лишається для файлових операцій CLI та сумісності з попередніми лабораторними.")]
 public sealed class FileOrderStore : IOrderStore, IDisposable
 {
     private static readonly JsonSerializerOptions Options = new()

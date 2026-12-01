@@ -4,7 +4,7 @@ using Core.Domain;
 
 namespace Core.Storage;
 
-public sealed class InMemoryOrderStore : IOrderStore 
+public sealed class InMemoryOrderStore : IOrderStore
 {
     private readonly ConcurrentDictionary<string, Order> _items;
 
@@ -14,7 +14,7 @@ public sealed class InMemoryOrderStore : IOrderStore
             (seed ?? []).ToDictionary(p => p.Id, p => p, StringComparer.OrdinalIgnoreCase),
             StringComparer.OrdinalIgnoreCase);
     }
-    
+
     public IReadOnlyList<Order> List() => _items.Values.ToList();
 
     public Order? GetById(string id) => _items.GetValueOrDefault(id);

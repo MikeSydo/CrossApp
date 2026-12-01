@@ -1,17 +1,17 @@
-﻿using Core.Abstractions;
+using Core.Abstractions;
 
 namespace Core.Services;
 
 public sealed class FileSink : INotificationSink
 {
     private readonly string _path;
-    
+
     public FileSink(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         _path = path;
     }
-    
+
     public void Write(string message)
     {
         EnsureDirectoryExists();

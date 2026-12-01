@@ -10,9 +10,45 @@
 - `src/Cli` — консольний запуск і конфігурація;
 - `src/Api` — Minimal API HTTP-сервіс (CRUD, валідація через FluentValidation, Scalar/OpenAPI, DI, CORS);
 - `src/Web` — клієнтський Blazor-застосунок (InteractiveServer, сторінки списку та редагування замовлень з динамічними рядками, типізований `OrdersApiClient`);
-- `tests/Core.Tests` — unit-тести доменного шару;
+- `src/Contracts` — спільні контракти API (DTO, запити, моделі помилок ProblemDetails);
+- `tests/Core.Tests` — unit-тести доменного шару та архітектурні вартові;
 - `tests/Api.Tests` — інтеграційні тести API на `WebApplicationFactory`;
 - `data` — локальні дані, які не додаються до git.
+
+## Архітектура та напрямок залежностей (Лабораторна 13)
+
+Проєкт побудовано за принципами чистої/багатошарової архітектури, де залежності спрямовані всередину до доменної моделі:
+
+```
+  src/Web (Blazor)      src/Cli
+         │                 │
+         ▼                 │
+   src/Contracts           │
+         │                 │
+         ▼                 ▼
+      src/Api  ───▶   src/Core (Домен, абстракції сховищ, бізнес-правила)
+         │                 ▲
+         ▼                 │
+src/Infrastructure  ───────┘ (EF Core, AppDbContext, міграції)
+
+tests/Core.Tests  ───▶  src/Core
+tests/Api.Tests   ───▶  src/Api
+```
+
+- **`Core`** нічого з наших проєктів не використовує і не має зовнішніх технологічних залежностей (не посилається на EF Core, ASP.NET Core чи HTTP).
+- **`Infrastructure -> Core`**: реалізує абстракції Core (`EfOrderStore`), містить `AppDbContext`, persistence-моделі та міграції SQLite.
+- **`Api -> Core, Infrastructure, Contracts`**: точка композиції застосунку, склеює інтерфейси з реалізаціями в DI, реєструє Minimal API ендпоінти, валідацію та обробку помилок у форматі `ProblemDetails`.
+- **`Cli -> Core`**: консольний інтерфейс користувача.
+- **`Web -> Contracts`**: клієнтський Blazor UI, який залежить лише від HTTP-контракту та моделей відповідей, не маючи посилання на `Api` чи `Infrastructure`.
+- **`Core.Tests -> Core`**: модульні тести доменної логіки та тест-вартовий ізоляції Core від зовнішніх пакетів.
+- **`Api.Tests -> Api`**: інтеграційні тести endpoint-ів API на базі `WebApplicationFactory`.
+
+**Приклад інверсії залежностей:**  
+Доменний шар `Core` оголошує інтерфейс `IOrderStore`, не маючи жодного уявлення про реляційні БД або SQL. Конкретна реалізація `EfOrderStore` знаходиться у зовнішньому шарі `Infrastructure`. Проєкт `Api` поєднує їх у DI-контейнері:
+```csharp
+builder.Services.AddScoped<IOrderStore, EfOrderStore>();
+```
+За такої структури заміна сховища даних не вимагає жодних змін у доменному шарі.
 
 ## Blazor-клієнт до власного API (Лабораторна 12)
 

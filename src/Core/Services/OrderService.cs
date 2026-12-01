@@ -9,7 +9,7 @@ public class OrderService(IOrderStore store, INotificationSink? sink = null)
 {
     private readonly IOrderStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly INotificationSink _sink = sink ?? new NullNotificationSink();
-    
+
     public event EventHandler<OrderChangedEventArgs>? Changed;
 
     public Order CreateOrder(string customerId)
@@ -131,7 +131,7 @@ public class OrderService(IOrderStore store, INotificationSink? sink = null)
 
         return imported;
     }
-    
+
     private Order GetOrThrow(string id) =>
         _store.GetById(id) ?? throw new DomainException($"Немає замовлення з id={id}.");
 
