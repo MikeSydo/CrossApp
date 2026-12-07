@@ -13,7 +13,61 @@
 - `src/Contracts` — спільні контракти API (DTO, запити, моделі помилок ProblemDetails);
 - `tests/Core.Tests` — unit-тести доменного шару та архітектурні вартові;
 - `tests/Api.Tests` — інтеграційні тести API на `WebApplicationFactory`;
-- `data` — локальні дані, які не додаються до git.
+- `data` — локальні дані (у тому числі `data/app.db` для Docker-тому), які не додаються до git.
+
+## Запуск у Docker
+
+Контейнеризація `src/Api` реалізована через multi-stage `Dockerfile` (фінальний образ на базі `mcr.microsoft.com/dotnet/aspnet:10.0`) та `docker-compose.yml` зі збереженням SQLite-бази у bind mount томі `./data:/app/data`.
+
+### Основні команди
+
+```bash
+# Зібрати образ і запустити контейнер (з прапорцем -d — у фоні)
+docker compose up --build
+docker compose up --build -d
+
+# Переглянути стан сервісів та логи
+docker compose ps
+docker compose logs -f api
+
+# Зупинити та видалити контейнер (дані в ./data/app.db зберігаються)
+docker compose down
+
+# Зупинити та видалити також named volumes (якщо вони використовуються)
+docker compose down -v
+```
+
+### Адреса API з хоста та перевірка
+
+- **Health check:** `http://localhost:8080/health` (повертає `200 OK` і `{"status":"ok"}`)
+- **CRUD замовлень:** `http://localhost:8080/api/orders`
+- **Scalar / OpenAPI:** за замовчуванням у `docker-compose.yml` задано `ASPNETCORE_ENVIRONMENT=Production`, тому Scalar UI вимкнений. Для локального перегляду Scalar у контейнері тимчасово змініть `ASPNETCORE_ENVIRONMENT=Development` (тоді буде доступний на `http://localhost:8080/scalar/v1`).
+
+### Міграції та конфігурація
+
+- **Міграції EF Core:** застосовуються автоматично під час старту застосунку в `src/Api/Program.cs` (`Database.Migrate()`), тому додаткових ручних команд усередині контейнера виконувати не потрібно.
+- **Конфігурація середовища:** порт (`ASPNETCORE_URLS=http://+:8080`) та рядок підключення (`ConnectionStrings__AppDb=Data Source=/app/data/app.db`) передаються через `environment` у `docker-compose.yml` без змін у коді чи `appsettings.json`.
+
+### Якщо порт 8080 зайнятий
+
+Змініть ліву частину зіставлення портів у `docker-compose.yml` (наприклад, на `8081:8080`) без перезбирання коду:
+
+```yaml
+ports:
+  - "8081:8080"
+```
+
+Після цього API буде доступний на `http://localhost:8081`.
+
+### Підключення Blazor-клієнта (`src/Web`) до контейнера
+
+Щоб `src/Web` (з лабораторної 12) звертався до API у контейнері, задайте базову адресу в `src/Web/appsettings.json` (або через змінну середовища `Api__BaseUrl`):
+
+```json
+"Api": {
+  "BaseUrl": "http://localhost:8080"
+}
+```
 
 ## Архітектура та напрямок залежностей (Лабораторна 13)
 
